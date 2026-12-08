@@ -23,8 +23,8 @@ def test_sections_drop_empty_and_group():
 
 def test_levels():
     assert search.level_of(0.90, 0) == "DUPLICATE"
-    assert search.level_of(0.80, 0) == "SUSPECTED"
-    assert search.level_of(0.65, 0) == "SAME_TOPIC"
+    assert search.level_of(0.70, 0) == "SUSPECTED"
+    assert search.level_of(0.60, 0) == "SAME_TOPIC"
     assert search.level_of(0.40, 0) == "NONE"
     assert search.level_of(0.40, 0.5) == "DUPLICATE"  # chép nguyên văn dài
 

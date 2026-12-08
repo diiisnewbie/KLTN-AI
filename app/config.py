@@ -22,9 +22,9 @@ class Settings(BaseSettings):
     budget_monthly_usd: float = 2.5
     max_calls_per_minute: int = 30
 
-    t_same_topic: float = 0.60
-    t_suspected: float = 0.75
-    t_duplicate: float = 0.85
+    t_same_topic: float = 0.55
+    t_suspected: float = 0.65
+    t_duplicate: float = 0.78
 
 
 @lru_cache
