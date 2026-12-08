@@ -60,3 +60,15 @@ def record(kind: str, input_tokens: int, output_tokens: int, cost_usd: float) ->
                 output_tokens = ai.usage_daily.output_tokens + excluded.output_tokens,
                 cost_usd = ai.usage_daily.cost_usd + excluded.cost_usd"""),
             {"d": _today(), "k": kind, "i": input_tokens, "o": output_tokens, "c": cost_usd})
+
+
+def month_cost() -> dict:
+    """Chi phí tháng này theo loại (embed / llm) và trần ngày / tháng."""
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            select kind, sum(calls), sum(cost_usd) from ai.usage_daily
+            where day >= date_trunc('month', cast(:d as date)) group by kind"""), {"d": _today()}).all()
+    s = settings()
+    by_kind = {k: {"calls": int(c), "costUsd": float(v)} for k, c, v in rows}
+    return {"month": _today().strftime("%Y-%m"), "costUsd": round(sum(x["costUsd"] for x in by_kind.values()), 6),
+            "byKind": by_kind, "budgetMonthlyUsd": s.budget_monthly_usd, "budgetDailyUsd": s.budget_daily_usd}

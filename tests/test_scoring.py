@@ -59,3 +59,9 @@ def test_changed_ratio_small_edit_vs_rewrite():
     assert search.changed_ratio(old, old) == 0
     assert search.changed_ratio(old, old + " hằng năm") <= search.MAX_SMALL_CHANGE
     assert search.changed_ratio(old, "số hoá quy trình mượn trả thiết bị phòng thí nghiệm bằng mã QR") > search.MAX_SMALL_CHANGE
+
+
+def test_groups_join_chained_pairs():
+    from app.scans import groups_of
+    pairs = [{"a": "A", "b": "B"}, {"a": "B", "b": "C"}, {"a": "D", "b": "E"}]
+    assert groups_of(pairs) == [["A", "B", "C"], ["D", "E"]]

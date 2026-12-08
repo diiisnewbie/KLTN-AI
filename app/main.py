@@ -2,7 +2,7 @@ import hmac
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 
-from app import api, db, sync
+from app import api, db, scans, sync
 from app.config import settings
 
 
@@ -29,3 +29,4 @@ def health() -> dict:
 
 app.include_router(api.router, dependencies=[Depends(require_internal_key)])
 app.include_router(sync.router, dependencies=[Depends(require_internal_key)])
+app.include_router(scans.router, dependencies=[Depends(require_internal_key)])
