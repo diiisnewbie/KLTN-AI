@@ -1,9 +1,10 @@
 """API nội bộ cho BE (bắt buộc X-Internal-Key, gắn ở main.py)."""
 import openai
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from app import search
+from app import judge, search
 from app.text import InnovationIn
 from app.usage import BudgetExceeded
 
@@ -12,7 +13,7 @@ router = APIRouter()
 
 def _check(doc: InnovationIn) -> dict:
     search.index(doc)
-    return search.check(doc.id, doc.roundId)
+    return judge.annotate(search.check(doc.id, doc.roundId))
 
 
 @router.post("/innovations/{innovation_id}/check")
@@ -38,3 +39,33 @@ async def compare(a: str, b: str) -> dict:
     if result is None:
         raise HTTPException(404, "Sáng kiến chưa có trong kho đối chiếu")
     return result
+
+
+class Pair(BaseModel):
+    a: str  # sáng kiến đang xem
+    b: str  # sáng kiến tương tự
+
+
+def _explain(pair: Pair) -> dict:
+    with search.engine.connect() as conn:
+        docs = search._chunks(conn, [pair.a, pair.b])
+    if pair.a not in docs or pair.b not in docs:
+        raise KeyError
+    scores, copied = search.pair_scores(docs[pair.a], docs[pair.b])
+    score = round(search.weighted(scores), 4)
+    j = judge.explain(pair.a, pair.b, score)
+    return {**j, "score": score, "sections": scores, "copiedRatio": round(copied, 4),
+            "level": judge.final_level(search.level_of(score, copied), j["level"], copied)}
+
+
+@router.post("/pairs/explain")
+async def explain(pair: Pair) -> dict:
+    """[Giải thích]: cache có thì miễn phí; không thì gọi LLM một lần."""
+    try:
+        return await run_in_threadpool(_explain, pair)
+    except KeyError:
+        raise HTTPException(404, "Sáng kiến chưa có trong kho đối chiếu")
+    except BudgetExceeded as e:
+        raise HTTPException(429, str(e))
+    except openai.OpenAIError as e:
+        raise HTTPException(502, f"OpenAI lỗi: {type(e).__name__}")

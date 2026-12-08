@@ -45,3 +45,10 @@ def test_overlap_finds_long_copied_run():
     assert len(sa) == 1 and a[sa[0][0]:sa[0][1]].startswith("hệ thống chatbot")
     assert ratio > 0.7
     assert overlap.spans("một hai ba", "bốn năm sáu")[2] == 0
+
+
+def test_final_level_llm_decides_except_long_copy():
+    from app import judge
+    assert judge.final_level("DUPLICATE", "SAME_TOPIC", 0.0) == "SAME_TOPIC"
+    assert judge.final_level("SUSPECTED", None, 0.0) == "SUSPECTED"
+    assert judge.final_level("SUSPECTED", "NONE", 0.5) == "DUPLICATE"

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     embed_price_per_m: float = 0.13  # USD / 1 triệu token đầu vào
     llm_enabled: bool = True
     llm_model: str = "gpt-5.4-mini"
+    llm_price_in_per_m: float = 0.75  # USD / 1 triệu token vào
+    llm_price_out_per_m: float = 4.50  # USD / 1 triệu token ra (gồm token suy luận)
+    llm_max_output_tokens: int = 800
 
     budget_daily_usd: float = 0.25
     budget_monthly_usd: float = 2.5
