@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     llm_enabled: bool = True
     llm_model: str = "gpt-5.4-mini"
 
-    budget_daily_usd: float = 0.30
-    budget_monthly_usd: float = 2.0
+    budget_daily_usd: float = 0.25
+    budget_monthly_usd: float = 2.5
     max_calls_per_minute: int = 30
 
     t_same_topic: float = 0.60
