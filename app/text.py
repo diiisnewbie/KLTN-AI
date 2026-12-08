@@ -25,7 +25,7 @@ class Field(BaseModel):
 class InnovationIn(BaseModel):
     id: str
     title: str
-    basicText: str = ""
+    basicText: str | None = None  # BE gửi null khi sáng kiến không có mô tả
     status: str
     recognized: bool = False
     roundId: str | None = None
