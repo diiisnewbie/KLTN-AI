@@ -103,15 +103,17 @@ def index(doc: InnovationIn) -> float | None:
     with engine.begin() as conn:
         conn.execute(text("""
             insert into ai.documents (id, title, round_id, academic_year, department_id, department_name,
-                                      status, recognized, content_hash, synced_at)
-            values (:id, :title, :round, :year, :dep, :depname, :status, :rec, :h, now())
+                                      status, recognized, content_hash, synced_at, first_seen_at)
+            values (:id, :title, :round, :year, :dep, :depname, :status, :rec, :h, now(),
+                    coalesce(cast(:seen as timestamptz), now()))
             on conflict (id) do update set title = excluded.title, round_id = excluded.round_id,
+                first_seen_at = coalesce(cast(:seen as timestamptz), ai.documents.first_seen_at),
                 academic_year = excluded.academic_year, department_id = excluded.department_id,
                 department_name = excluded.department_name, status = excluded.status,
                 recognized = excluded.recognized, content_hash = excluded.content_hash, synced_at = now()"""),
             {"id": doc.id, "title": doc.title, "round": doc.roundId, "year": doc.academicYear,
              "dep": doc.departmentId, "depname": doc.departmentName, "status": doc.status,
-             "rec": doc.recognized, "h": h})
+             "rec": doc.recognized, "h": h, "seen": doc.submittedAt})
         if vectors is not None:
             conn.execute(text("delete from ai.chunks where document_id = :id"), {"id": doc.id})
             for (section, body), v in zip(secs.items(), vectors):

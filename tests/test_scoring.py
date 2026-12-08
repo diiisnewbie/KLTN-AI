@@ -1,7 +1,7 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://u:p@localhost/x")
-os.environ.setdefault("INTERNAL_KEY", "k")
+os.environ.setdefault("INTERNAL_KEY", "k" * 32)
 
 from app import overlap, search  # noqa: E402
 from app.text import Field, InnovationIn, section_of, sections  # noqa: E402

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,8 +8,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
-    internal_key: str
+    # BE → AI: BE gửi header X-Internal-Key = khoá này. Bắt buộc ≥ 32 ký tự (khoá rỗng = ai cũng gọi được).
+    internal_key: str = Field(min_length=32)
+    # AI → BE (đồng bộ): khoá RIÊNG, khác internal_key. Trống → tắt đồng bộ.
     be_base_url: str = "http://localhost:8080"
+    be_internal_key: str = ""
+    # Trang /docs, /redoc, /openapi.json — chỉ bật khi phát triển
+    docs_enabled: bool = False
 
     openai_api_key: str = ""
     embed_backend: str = "openai"

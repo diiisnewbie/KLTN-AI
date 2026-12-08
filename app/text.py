@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+from datetime import datetime
 import unicodedata
 
 from pydantic import BaseModel
@@ -33,6 +34,7 @@ class InnovationIn(BaseModel):
     departmentId: str | None = None
     departmentName: str | None = None
     fields: list[Field] = []
+    submittedAt: datetime | None = None  # ngày nộp ở BE — thứ tự "nộp trước / nộp sau"
 
 
 def clean(text: str) -> str:
