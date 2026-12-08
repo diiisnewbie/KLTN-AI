@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     embed_backend: str = "openai"
     embed_model: str = "text-embedding-3-large"
     embed_dim: int = 1024
+    embed_price_per_m: float = 0.13  # USD / 1 triệu token đầu vào
     llm_enabled: bool = True
     llm_model: str = "gpt-5.4-mini"
 

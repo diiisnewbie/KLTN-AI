@@ -1,0 +1,47 @@
+import os
+
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://u:p@localhost/x")
+os.environ.setdefault("INTERNAL_KEY", "k")
+
+from app import overlap, search  # noqa: E402
+from app.text import Field, InnovationIn, section_of, sections  # noqa: E402
+
+
+def test_section_mapping():
+    assert section_of("Mô tả giải pháp") == "solution"
+    assert section_of("Thực trạng trước khi áp dụng") == "problem"
+    assert section_of("Hiệu quả kinh tế - xã hội") == "result"
+    assert section_of("Tài liệu đính kèm") == "other"
+
+
+def test_sections_drop_empty_and_group():
+    doc = InnovationIn(id="x", title="Chatbot", status="SUBMITTED", fields=[
+        Field(label="Giải pháp", value="Dùng LLM"), Field(label="Nội dung", value="trả lời FAQ"),
+        Field(label="Hiệu quả", value="  ")])
+    assert sections(doc) == {"overview": "Chatbot", "solution": "Dùng LLM trả lời FAQ"}
+
+
+def test_levels():
+    assert search.level_of(0.90, 0) == "DUPLICATE"
+    assert search.level_of(0.80, 0) == "SUSPECTED"
+    assert search.level_of(0.65, 0) == "SAME_TOPIC"
+    assert search.level_of(0.40, 0) == "NONE"
+    assert search.level_of(0.40, 0.5) == "DUPLICATE"  # chép nguyên văn dài
+
+
+def test_weighted_renormalizes_over_shared_sections():
+    assert search.weighted({"solution": 0.9}) == 0.9
+    assert abs(search.weighted({"solution": 1.0, "problem": 0.4}) - 0.8) < 1e-9
+
+
+def test_rrf_prefers_docs_in_both_rankings():
+    assert search.rrf(["a", "b"], ["b", "c"])[0] == "b"
+
+
+def test_overlap_finds_long_copied_run():
+    a = "hệ thống chatbot trả lời tự động các câu hỏi tuyển sinh của thí sinh mỗi năm"
+    b = "chúng tôi xây dựng hệ thống chatbot trả lời tự động các câu hỏi tuyển sinh của thí sinh"
+    sa, sb, ratio = overlap.spans(a, b)
+    assert len(sa) == 1 and a[sa[0][0]:sa[0][1]].startswith("hệ thống chatbot")
+    assert ratio > 0.7
+    assert overlap.spans("một hai ba", "bốn năm sáu")[2] == 0

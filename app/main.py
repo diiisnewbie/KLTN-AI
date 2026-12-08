@@ -2,7 +2,7 @@ import hmac
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 
-from app import db
+from app import api, db
 from app.config import settings
 
 
@@ -25,5 +25,4 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-# Các router nghiệp vụ (bước 2+) đăng ký với dependencies=[Depends(require_internal_key)]
-internal = [Depends(require_internal_key)]
+app.include_router(api.router, dependencies=[Depends(require_internal_key)])
