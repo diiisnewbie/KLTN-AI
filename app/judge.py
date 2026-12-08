@@ -1,5 +1,6 @@
 """LLM đọc một cặp sáng kiến và giải thích mức trùng. Cache theo cặp + nội dung + model + prompt."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
 from openai import OpenAI
@@ -124,15 +125,21 @@ def final_level(embed_level: str, llm_level: str | None, copied: float) -> str:
 def annotate(result: dict) -> dict:
     """Gắn lời giải thích: cache có thì dùng (miễn phí); Trùng cao tự gọi LLM (≤ AUTO_PER_CHECK);
     Nghi trùng để người dùng bấm [Giải thích]."""
-    auto = 0
+    me = result["documentId"]
+    found = {c["documentId"]: cached(me, c["documentId"]) for c in result["candidates"]}
+    todo = [c for c in result["candidates"] if found[c["documentId"]] is None and c["level"] == "DUPLICATE"][:AUTO_PER_CHECK]
+
+    def run(c: dict) -> None:
+        try:
+            found[c["documentId"]] = explain(me, c["documentId"], c["score"])
+        except Exception:  # hết ngân sách / OpenAI lỗi: vẫn trả kết quả embedding
+            c["explanationSource"] = "UNAVAILABLE"
+
+    if todo:  # gọi LLM song song: chờ ~1 lượt thay vì cộng dồn
+        with ThreadPoolExecutor(len(todo)) as pool:
+            list(pool.map(run, todo))
     for c in result["candidates"]:
-        j = cached(result["documentId"], c["documentId"])
-        if j is None and c["level"] == "DUPLICATE" and auto < AUTO_PER_CHECK:
-            auto += 1
-            try:
-                j = explain(result["documentId"], c["documentId"], c["score"])
-            except Exception:  # hết ngân sách / OpenAI lỗi: vẫn trả kết quả embedding
-                c["explanationSource"] = "UNAVAILABLE"
+        j = found[c["documentId"]]
         c["embedLevel"] = c["level"]
         if j:
             c.update(explanation=j["explanation"], overlappingSections=j["overlappingSections"],

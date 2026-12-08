@@ -142,10 +142,13 @@ def pair_scores(a: dict[str, tuple[str, list[float]]], b: dict[str, tuple[str, l
     return scores, copied
 
 
-def check(doc_id: str, round_id: str | None, include_later: bool = False) -> dict:
+def check(doc_id: str, round_id: str | None, include_later: bool = False,
+          mine: dict[str, tuple[str, list[float]]] | None = None) -> dict:
+    """mine: vector của sáng kiến truyền thẳng (bản nháp, không lưu kho); None = đọc từ kho."""
     params = {"id": doc_id, "round": round_id, "later": include_later}
     with engine.connect() as conn:
-        mine = _chunks(conn, [doc_id]).get(doc_id, {})
+        if mine is None:
+            mine = _chunks(conn, [doc_id]).get(doc_id, {})
         dense: list[str] = []
         for _, v in mine.values():
             dense += [r[0] for r in conn.execute(text(f"""
@@ -182,6 +185,15 @@ def check(doc_id: str, round_id: str | None, include_later: bool = False) -> dic
     candidates = [c for c in candidates if c["level"] != "NONE"][:TOP_K]
     top = candidates[0]["level"] if candidates else "NONE"
     return {"documentId": doc_id, "level": top, "candidates": candidates}
+
+
+def check_draft(doc: InnovationIn) -> dict:
+    """Kiểm tra bản nháp: embed trong bộ nhớ rồi bỏ, KHÔNG ghi kho (giữ đúng thứ tự nộp first_seen_at).
+    So với mọi sáng kiến đã nộp cùng đợt + đã công nhận (nộp lúc này thì là người nộp sau cùng)."""
+    secs = sections(doc)
+    vectors = embed(list(secs.values()))
+    mine = {s: (body, v) for (s, body), v in zip(secs.items(), vectors)}
+    return check(doc.id, doc.roundId, include_later=True, mine=mine)
 
 
 def compare(a_id: str, b_id: str) -> dict | None:

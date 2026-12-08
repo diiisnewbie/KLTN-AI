@@ -1,4 +1,5 @@
 """Chặn spam token: trần ngân sách ngày/tháng (ai.usage_daily) và cầu dao số lần gọi/phút."""
+import threading
 import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -9,7 +10,7 @@ from app.config import settings
 from app.db import engine
 
 VN = timezone(timedelta(hours=7))  # Việt Nam không có giờ mùa hè
-BREAKER_PAUSE_S = 600
+BREAKER_PAUSE_S = 120
 
 
 class BudgetExceeded(Exception):
@@ -18,6 +19,7 @@ class BudgetExceeded(Exception):
 
 # shortcut: cầu dao giữ trong bộ nhớ của 1 tiến trình; chạy nhiều worker thì mỗi worker đếm riêng → chuyển sang DB/Redis khi scale.
 _calls: deque[float] = deque()
+_lock = threading.Lock()
 _paused_until = 0.0
 
 
@@ -28,14 +30,16 @@ def _today():
 def ensure_budget(estimated_usd: float) -> None:
     """Gọi TRƯỚC mỗi lần gọi OpenAI. Vượt trần hoặc cầu dao đang ngắt → BudgetExceeded."""
     global _paused_until
-    now = time.monotonic()
-    if now < _paused_until:
-        raise BudgetExceeded("Tạm ngắt do gọi AI quá dày")
-    while _calls and now - _calls[0] > 60:
-        _calls.popleft()
-    if len(_calls) >= settings().max_calls_per_minute:
-        _paused_until = now + BREAKER_PAUSE_S
-        raise BudgetExceeded("Tạm ngắt do gọi AI quá dày")
+    with _lock:  # nhiều luồng cùng gọi: đếm và giữ chỗ trong một bước
+        now = time.monotonic()
+        if now < _paused_until:
+            raise BudgetExceeded("Tạm ngắt do gọi AI quá dày")
+        while _calls and now - _calls[0] > 60:
+            _calls.popleft()
+        if len(_calls) >= settings().max_calls_per_minute:
+            _paused_until = now + BREAKER_PAUSE_S
+            raise BudgetExceeded("Tạm ngắt do gọi AI quá dày")
+        _calls.append(now)
 
     today = _today()
     with engine.connect() as conn:
@@ -46,7 +50,6 @@ def ensure_budget(estimated_usd: float) -> None:
     s = settings()
     if float(day) + estimated_usd > s.budget_daily_usd or float(month) + estimated_usd > s.budget_monthly_usd:
         raise BudgetExceeded("Hết hạn mức AI")
-    _calls.append(now)
 
 
 def record(kind: str, input_tokens: int, output_tokens: int, cost_usd: float) -> None:

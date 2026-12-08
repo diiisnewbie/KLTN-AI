@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     budget_daily_usd: float = 0.25
     budget_monthly_usd: float = 2.5
-    max_calls_per_minute: int = 30
+    max_calls_per_minute: int = 120
 
     t_same_topic: float = 0.55
     t_suspected: float = 0.65

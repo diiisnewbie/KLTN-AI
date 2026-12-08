@@ -31,6 +31,19 @@ async def check(innovation_id: str, doc: InnovationIn) -> dict:
         raise HTTPException(502, f"OpenAI lỗi: {type(e).__name__}")
 
 
+@router.post("/innovations/{innovation_id}/check-draft")
+async def check_draft(innovation_id: str, doc: InnovationIn) -> dict:
+    """Bản nháp: chỉ embedding + tìm kiếm, không lưu kho, không gọi LLM."""
+    if doc.id != innovation_id:
+        raise HTTPException(400, "id không khớp")
+    try:
+        return await run_in_threadpool(search.check_draft, doc)
+    except BudgetExceeded as e:
+        raise HTTPException(429, str(e))
+    except openai.OpenAIError as e:
+        raise HTTPException(502, f"OpenAI lỗi: {type(e).__name__}")
+
+
 @router.delete("/innovations/{innovation_id}", status_code=204)
 async def delete(innovation_id: str) -> None:
     await run_in_threadpool(search.remove, innovation_id)
