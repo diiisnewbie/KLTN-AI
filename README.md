@@ -25,6 +25,30 @@ docker run --env-file .env -p 127.0.0.1:8000:8000 kltn-ai
 
 Chỉ mở cổng trong mạng nội bộ (`127.0.0.1` hoặc network của docker compose): BE gọi kèm header `X-Internal-Key`.
 
+## Deploy trên Dokploy
+
+AI chạy cạnh BE trên cùng server Dokploy, **chỉ trong mạng nội bộ** `dokploy-network` — không gắn domain, không publish cổng 8000.
+
+1. **Create Application** → Provider: GitHub repo này, nhánh `main`, Build Type: **Dockerfile**.
+2. **Không** thêm Domain, **không** thêm Port. Ghi lại **App Name** (vd `kltn-ai-x1y2z3`) — đó là hostname nội bộ.
+3. Environment (khoá mới cho production, mỗi khoá ≥ 32 ký tự, vd `openssl rand -hex 32`):
+
+   | Biến | Giá trị |
+   |---|---|
+   | `DATABASE_URL` | `postgresql+psycopg://…/…?sslmode=require` (Neon dùng chung với BE) |
+   | `OPENAI_API_KEY` | key của Project OpenAI riêng, có budget limit |
+   | `INTERNAL_KEY` | khoá BE → AI (= `AI_INTERNAL_KEY` ở BE) |
+   | `BE_BASE_URL` | `http://<App Name của BE>:8080` (gọi nội bộ, không qua domain) |
+   | `BE_INTERNAL_KEY` | khoá AI → BE (= `AI_INBOUND_KEY` ở BE), **khác** `INTERNAL_KEY` |
+   | `DOCS_ENABLED` | `false` |
+   | `LLM_MODEL`, `BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`, … | tuỳ chọn, mặc định xem `.env.example` |
+
+4. Health check: `GET /health` cổng 8000. Lúc khởi động container tự chạy `alembic upgrade head` (schema `ai`).
+5. Ở **BE** thêm: `AI_ENABLED=true`, `AI_BASE_URL=http://<App Name của AI>:8000`, `AI_INTERNAL_KEY`, `AI_INBOUND_KEY` rồi redeploy BE.
+6. Kiểm tra: trang **Rà soát trùng (AI)** của FE → **[Đồng bộ kho đối chiếu]** → hiện "Đồng bộ lần cuối … N sáng kiến".
+
+Tắt AI: `AI_ENABLED=false` ở BE (giao diện AI tự ẩn, nghiệp vụ sáng kiến chạy bình thường).
+
 ## Chặn spam token
 
 - Không gọi lại khi nội dung không đổi (`content_hash`) và cache lời chấm theo cặp (`ai.pair_judgements`).

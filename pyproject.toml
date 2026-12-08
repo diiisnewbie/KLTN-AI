@@ -10,7 +10,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "alembic>=1.14",
     "pydantic-settings>=2.6",
-    "openai>=2.0",
+    "openai>=3.66",  # responses.parse + httpx2
+    "httpx2>=2.18",  # sync.py gọi API nội bộ của BE
 ]
 
 [project.optional-dependencies]
