@@ -29,7 +29,9 @@ Chỉ mở cổng trong mạng nội bộ (`127.0.0.1` hoặc network của dock
 
 AI chạy cạnh BE trên cùng server Dokploy, **chỉ trong mạng nội bộ** `dokploy-network` — không gắn domain, không publish cổng 8000.
 
-1. **Create Application** → Provider: GitHub repo này, nhánh `main`, Build Type: **Dockerfile**.
+1. Image: push `main` → GitHub Actions (`.github/workflows/docker-image.yml`) chạy test, build, đẩy `<DOCKERHUB_USERNAME>/kltn-ai:latest`
+   (secret repo: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, tuỳ chọn `DOKPLOY_WEBHOOK_URL`).
+   **Create Application** → Provider **Docker** → Docker Image `<DOCKERHUB_USERNAME>/kltn-ai:latest` (giống app BE).
 2. **Không** thêm Domain, **không** thêm Port. Ghi lại **App Name** (vd `kltn-ai-x1y2z3`) — đó là hostname nội bộ.
 3. Environment (khoá mới cho production, mỗi khoá ≥ 32 ký tự, vd `openssl rand -hex 32`):
 
