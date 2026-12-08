@@ -65,3 +65,11 @@ def test_groups_join_chained_pairs():
     from app.scans import groups_of
     pairs = [{"a": "A", "b": "B"}, {"a": "B", "b": "C"}, {"a": "D", "b": "E"}]
     assert groups_of(pairs) == [["A", "B", "C"], ["D", "E"]]
+
+
+def test_mass_removal_guard():
+    from app.sync import mass_removal
+    assert not mass_removal(5, 10)       # ít sáng kiến: dọn bình thường
+    assert not mass_removal(15, 100)     # 15% kho
+    assert mass_removal(30, 100)         # 30% kho → chặn
+    assert mass_removal(11, 11)          # BE trả rỗng → chặn

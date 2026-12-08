@@ -22,9 +22,18 @@ _lock = threading.Lock()
 state: dict = {"running": False}
 
 
-def pull() -> dict:
+MASS_REMOVAL_RATIO = 0.20  # một lượt định xoá quá tỉ lệ này của kho (và quá MASS_REMOVAL_MIN) → không xoá, chờ người xác nhận
+MASS_REMOVAL_MIN = 10
+
+
+def mass_removal(gone: int, total: int) -> bool:
+    """Xoá dọn bình thường (hết hạn giữ 30 ngày) chỉ là phần nhỏ của kho; xoá nhiều bất thường thường do BE trả danh sách sai."""
+    return gone > MASS_REMOVAL_MIN and gone > MASS_REMOVAL_RATIO * total
+
+
+def pull(force: bool = False) -> dict:
     s = settings()
-    stats = {"indexed": 0, "failed": 0, "removed": 0}
+    stats = {"indexed": 0, "failed": 0, "removed": 0, "removalBlocked": 0}
     seen: set[str] = set()
     complete = True
     with httpx2.Client(base_url=s.be_base_url, headers={"X-Internal-Key": s.be_internal_key}, timeout=60) as be:
@@ -49,7 +58,12 @@ def pull() -> dict:
                 break
     if complete:  # chỉ gỡ khi đã kéo đủ, tránh xoá nhầm khi lượt bị gián đoạn
         with engine.begin() as conn:
-            gone = [r[0] for r in conn.execute(text("select id from ai.documents")) if r[0] not in seen]
+            ids = [r[0] for r in conn.execute(text("select id from ai.documents"))]
+            gone = [i for i in ids if i not in seen]
+            if not force and mass_removal(len(gone), len(ids)):
+                log.warning("sync: định xoá %d/%d sáng kiến — chặn, cần xác nhận", len(gone), len(ids))
+                stats["removalBlocked"] = len(gone)
+                gone = []
             for doc_id in gone:
                 conn.execute(text("delete from ai.pair_judgements where doc_a = :id or doc_b = :id"), {"id": doc_id})
                 conn.execute(text("delete from ai.documents where id = :id"), {"id": doc_id})
@@ -57,9 +71,13 @@ def pull() -> dict:
     return stats
 
 
-def _run() -> None:
+def _run(force: bool) -> None:
     try:
-        state.update(pull(), error=None)
+        stats = pull(force)
+        blocked = stats["removalBlocked"]
+        state.update(stats, error=None if not blocked else
+                     f"Không xoá {blocked} sáng kiến khỏi kho (quá {int(MASS_REMOVAL_RATIO * 100)}% kho) — hãy kiểm tra dữ liệu, "
+                     "đúng thì chạy lại và xác nhận xoá.")
     except Exception as e:
         log.exception("sync lỗi")
         state["error"] = f"{type(e).__name__}: {e}"[:300]
@@ -68,7 +86,8 @@ def _run() -> None:
 
 
 @router.post("/sync/run", status_code=202)
-def run() -> dict:
+def run(force: bool = False) -> dict:
+    """force: cho phép xoá hàng loạt (người dùng đã xác nhận sau khi lượt trước bị chặn)."""
     if not settings().be_internal_key:
         raise HTTPException(503, "Chưa cấu hình BE_INTERNAL_KEY")
     with _lock:
@@ -76,7 +95,7 @@ def run() -> dict:
             raise HTTPException(409, "Đang đồng bộ")
         state.clear()
         state.update(running=True, startedAt=datetime.now(timezone.utc).isoformat())
-    threading.Thread(target=_run, daemon=True).start()
+    threading.Thread(target=_run, args=(force,), daemon=True).start()
     return state
 
 
