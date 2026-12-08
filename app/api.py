@@ -12,8 +12,11 @@ router = APIRouter()
 
 
 def _check(doc: InnovationIn) -> dict:
-    search.index(doc)
-    return judge.annotate(search.check(doc.id, doc.roundId))
+    change = search.index(doc)
+    later = change is not None and change > search.MAX_SMALL_CHANGE  # sửa nhiều: coi như nộp mới
+    result = judge.annotate(search.check(doc.id, doc.roundId, include_later=later))
+    result["changeRatio"] = None if change is None else round(change, 4)
+    return result
 
 
 @router.post("/innovations/{innovation_id}/check")

@@ -1,4 +1,5 @@
 """Lưu sáng kiến vào kho, tìm sáng kiến tương tự (vector + full-text) và xếp mức trùng."""
+import difflib
 import json
 import math
 import re
@@ -19,7 +20,11 @@ COPIED_RATIO = 0.30  # ≥ 30% số từ là đoạn chép nguyên văn dài →
 LEVELS = ("NONE", "SAME_TOPIC", "SUSPECTED", "DUPLICATE")
 
 # Kho đối chiếu (D4): đã công nhận, hoặc đã nộp trong cùng đợt
-CORPUS = "d.id <> :id and (d.recognized or (d.round_id = :round and d.status <> 'DRAFT'))"
+# Kho đối chiếu: đã công nhận + đã nộp cùng đợt và vào kho TRƯỚC sáng kiến này (nộp sau so với nộp trước, không ngược lại).
+# :later = true khi sáng kiến vừa sửa nhiều (> MAX_SMALL_CHANGE) — coi như nộp mới, so cả với sáng kiến nộp sau.
+CORPUS = """d.id <> :id and (d.recognized or (d.round_id = :round and d.status <> 'DRAFT'
+    and (:later or d.first_seen_at < (select first_seen_at from ai.documents where id = :id))))"""
+MAX_SMALL_CHANGE = 0.20  # tỉ lệ nội dung thay đổi so với lần trước; ≤ mức này là sửa nhỏ
 
 
 def _vec(v: list[float]) -> str:
@@ -64,8 +69,18 @@ def ts_query(text_: str, limit: int = 60) -> str:
     return " | ".join(bg for bg, _ in bigrams.most_common(limit))
 
 
-def index(doc: InnovationIn) -> dict[str, str]:
-    """Upsert vào kho. Chỉ gọi embedding khi nội dung hoặc model embedding đổi."""
+def changed_ratio(old: str, new: str) -> float:
+    """Tỉ lệ từ thay đổi giữa hai bản (0 = giữ nguyên, 1 = viết lại hoàn toàn)."""
+    return 1 - difflib.SequenceMatcher(None, old.split(), new.split()).ratio()
+
+
+def _joined(secs: dict[str, str]) -> str:
+    return " ".join(secs[k] for k in sorted(secs))
+
+
+def index(doc: InnovationIn) -> float | None:
+    """Upsert vào kho. Chỉ gọi embedding khi nội dung hoặc model embedding đổi.
+    Trả tỉ lệ nội dung thay đổi so với bản đã có (None: sáng kiến mới vào kho)."""
     secs = sections(doc)
     h = content_hash(doc.title, secs)
     model = settings().embed_model
@@ -75,6 +90,15 @@ def index(doc: InnovationIn) -> dict[str, str]:
             left join ai.chunks c on c.document_id = d.id where d.id = :id group by d.content_hash"""),
             {"id": doc.id}).first()
     fresh = row is not None and row[0] == h and row[1] == model
+    change = None
+    if row is not None:
+        if row[0] == h:
+            change = 0.0
+        else:
+            with engine.connect() as conn:
+                old_secs = dict(conn.execute(text("select section, text from ai.chunks where document_id = :id"),
+                                             {"id": doc.id}).all())
+            change = changed_ratio(_joined(old_secs), _joined(secs))
     vectors = None if fresh else embed(list(secs.values()))
     with engine.begin() as conn:
         conn.execute(text("""
@@ -95,7 +119,7 @@ def index(doc: InnovationIn) -> dict[str, str]:
                     insert into ai.chunks (document_id, section, text, embedding, embed_model)
                     values (:id, :s, :t, cast(:v as vector), :m)"""),
                     {"id": doc.id, "s": section, "t": body, "v": _vec(v), "m": model})
-    return secs
+    return change
 
 
 def _chunks(conn, doc_ids: list[str]) -> dict[str, dict[str, tuple[str, list[float]]]]:
@@ -116,8 +140,8 @@ def pair_scores(a: dict[str, tuple[str, list[float]]], b: dict[str, tuple[str, l
     return scores, copied
 
 
-def check(doc_id: str, round_id: str | None) -> dict:
-    params = {"id": doc_id, "round": round_id}
+def check(doc_id: str, round_id: str | None, include_later: bool = False) -> dict:
+    params = {"id": doc_id, "round": round_id, "later": include_later}
     with engine.connect() as conn:
         mine = _chunks(conn, [doc_id]).get(doc_id, {})
         dense: list[str] = []

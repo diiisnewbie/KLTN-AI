@@ -52,3 +52,10 @@ def test_final_level_llm_decides_except_long_copy():
     assert judge.final_level("DUPLICATE", "SAME_TOPIC", 0.0) == "SAME_TOPIC"
     assert judge.final_level("SUSPECTED", None, 0.0) == "SUSPECTED"
     assert judge.final_level("SUSPECTED", "NONE", 0.5) == "DUPLICATE"
+
+
+def test_changed_ratio_small_edit_vs_rewrite():
+    old = "xây dựng chatbot trả lời câu hỏi tuyển sinh từ kho câu hỏi thường gặp của khoa"
+    assert search.changed_ratio(old, old) == 0
+    assert search.changed_ratio(old, old + " hằng năm") <= search.MAX_SMALL_CHANGE
+    assert search.changed_ratio(old, "số hoá quy trình mượn trả thiết bị phòng thí nghiệm bằng mã QR") > search.MAX_SMALL_CHANGE
