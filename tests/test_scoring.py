@@ -93,3 +93,13 @@ def test_short_identical_answer_is_not_a_copy():
     a["solution"] = b["solution"]  # chép nguyên phần giải pháp → vẫn là chép
     copied = search.pair_scores({k: (t, [1.0]) for k, (t, _) in a.items()}, {k: (t, [1.0]) for k, (t, _) in b.items()})[1]
     assert copied >= search.COPIED_RATIO
+
+
+def test_diff_marks_copied_run_per_section():
+    run = "hệ thống điểm danh bằng mã QR quét trên điện thoại của sinh viên trong lớp học"
+    out = {d["section"]: d for d in search.diff({"solution": "Chúng tôi xây dựng " + run, "problem": "khác hẳn"},
+                                                {"solution": run + " mỗi buổi."}, {"solution": 0.9})}
+    sol = out["solution"]
+    assert sol["similarity"] == 0.9 and sol["a"]["spans"] and sol["b"]["spans"]
+    assert sol["a"]["text"][slice(*sol["a"]["spans"][0])].startswith("hệ thống")
+    assert out["problem"]["b"]["text"] == "" and out["problem"]["a"]["spans"] == []

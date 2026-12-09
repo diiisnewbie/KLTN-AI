@@ -140,9 +140,17 @@ def pair_scores(a: dict[str, tuple[str, list[float]]], b: dict[str, tuple[str, l
     scores = {s: round(cosine(a[s][1], b[s][1]), 4) for s in shared}
     # tỉ lệ chép tính trên toàn bộ nội dung (trừ tên), không lấy MAX từng phần: một ô trả lời ngắn giống nhau
     # ("Máy chủ và kết nối mạng của trường") từng làm cả phần giống 100% → Trùng cao giả
-    body = lambda x: " ".join(x[s][0] for s in ("problem", "solution", "result", "other") if s in x)
-    copied = overlap.spans(body(a), body(b))[2]
+    copied = overlap.spans(body_text(texts(a)), body_text(texts(b)))[2]
     return scores, copied
+
+
+def texts(secs: dict[str, tuple[str, list[float]]]) -> dict[str, str]:
+    return {s: v[0] for s, v in secs.items()}
+
+
+def body_text(secs: dict[str, str]) -> str:
+    """Nội dung để đo chép nguyên văn: bỏ phần tổng quan (tên, lĩnh vực)."""
+    return " ".join(secs[s] for s in ("problem", "solution", "result", "other") if s in secs)
 
 
 def check(doc_id: str, round_id: str | None, include_later: bool = False,
@@ -199,20 +207,48 @@ def check_draft(doc: InnovationIn) -> dict:
     return check(doc.id, doc.roundId, include_later=True, mine=mine)
 
 
+def diff(a: dict[str, str], b: dict[str, str], sims: dict[str, float]) -> list[dict]:
+    """Từng phần của hai bên + vị trí đoạn trùng nguyên văn (để tô sáng)."""
+    out = []
+    for s in (s for s in ("overview", "problem", "solution", "result", "other") if s in a or s in b):
+        ta, tb = a.get(s, ""), b.get(s, "")
+        sa, sb, copied = overlap.spans(ta, tb)
+        out.append({"section": s, "similarity": sims.get(s), "copiedRatio": round(copied, 4),
+                    "a": {"text": ta, "spans": sa}, "b": {"text": tb, "spans": sb}})
+    return out
+
+
 def compare(a_id: str, b_id: str) -> dict | None:
     with engine.connect() as conn:
         docs = _chunks(conn, [a_id, b_id])
     if a_id not in docs or b_id not in docs:
         return None
     a, b = docs[a_id], docs[b_id]
-    out = []
-    for s in (s for s in ("overview", "problem", "solution", "result", "other") if s in a or s in b):
-        ta, tb = a.get(s, ("", []))[0], b.get(s, ("", []))[0]
-        sa, sb, copied = overlap.spans(ta, tb)
-        sim = round(cosine(a[s][1], b[s][1]), 4) if s in a and s in b else None
-        out.append({"section": s, "similarity": sim, "copiedRatio": round(copied, 4),
-                    "a": {"text": ta, "spans": sa}, "b": {"text": tb, "spans": sb}})
-    return {"a": a_id, "b": b_id, "sections": out}
+    sims = {s: round(cosine(a[s][1], b[s][1]), 4) for s in a if s in b}
+    return {"a": a_id, "b": b_id, "sections": diff(texts(a), texts(b), sims)}
+
+
+def draft_other(doc: InnovationIn, other_id: str) -> tuple[bool, dict[str, str]] | None:
+    """Sáng kiến mà bản nháp được so: đã công nhận, hoặc đã nộp cùng đợt (đúng kho của check_draft).
+    Trả (đã công nhận?, nội dung từng phần); None nếu không thuộc kho đó."""
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            select recognized from ai.documents where id = :other and id <> :id
+              and (recognized or (round_id = :round and status <> 'DRAFT'))"""),
+            {"other": other_id, "id": doc.id, "round": doc.roundId}).first()
+        if row is None:
+            return None
+        theirs = _chunks(conn, [other_id]).get(other_id, {})
+    return row[0], texts(theirs)
+
+
+def compare_draft(doc: InnovationIn, other_id: str) -> dict | None:
+    """[So sánh] cho bản nháp: không embed, không ghi kho. BE quyết định có cho tác giả xem chữ bên kia không."""
+    other = draft_other(doc, other_id)
+    if other is None:
+        return None
+    recognized, theirs = other
+    return {"a": doc.id, "b": other_id, "recognized": recognized, "sections": diff(sections(doc), theirs, {})}
 
 
 def remove(doc_id: str) -> None:

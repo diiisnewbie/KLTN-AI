@@ -85,3 +85,29 @@ async def explain(pair: Pair) -> dict:
         raise HTTPException(429, str(e))
     except openai.OpenAIError as e:
         raise HTTPException(502, f"OpenAI lỗi: {type(e).__name__}")
+
+
+class DraftPair(BaseModel):
+    doc: InnovationIn  # bản nháp (không có trong kho)
+    other: str  # sáng kiến tương tự trong kết quả kiểm tra nháp
+
+
+@router.post("/pairs/compare-draft")
+async def compare_draft(pair: DraftPair) -> dict:
+    result = await run_in_threadpool(search.compare_draft, pair.doc, pair.other)
+    if result is None:
+        raise HTTPException(404, "Sáng kiến không nằm trong kho đối chiếu của bản nháp")
+    return result
+
+
+@router.post("/pairs/explain-draft")
+async def explain_draft(pair: DraftPair) -> dict:
+    try:
+        result = await run_in_threadpool(judge.explain_draft, pair.doc, pair.other)
+    except BudgetExceeded as e:
+        raise HTTPException(429, str(e))
+    except openai.OpenAIError as e:
+        raise HTTPException(502, f"OpenAI lỗi: {type(e).__name__}")
+    if result is None:
+        raise HTTPException(404, "Sáng kiến không nằm trong kho đối chiếu của bản nháp")
+    return result
