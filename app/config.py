@@ -31,9 +31,10 @@ class Settings(BaseSettings):
     budget_monthly_usd: float = 2.5
     max_calls_per_minute: int = 120
 
+    # hiệu chỉnh 2026-12-09 trên bộ test docs/test-data/ai-duplicate (14 cặp giả) — chốt lại khi có cặp thật
     t_same_topic: float = 0.55
-    t_suspected: float = 0.65
-    t_duplicate: float = 0.78
+    t_suspected: float = 0.58
+    t_duplicate: float = 0.75
 
 
 @lru_cache
