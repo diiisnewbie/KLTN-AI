@@ -11,7 +11,8 @@ from pydantic import BaseModel
 # "giải pháp" đứng cuối: nhãn Mẫu 2 đều chứa nó ("Tình trạng giải pháp đã biết", "Hiệu quả … áp dụng giải pháp").
 # "skip": ô giống nhau ở mọi sáng kiến (cam kết, kính gửi…) hoặc trùng tên → bỏ, kẻo đẩy điểm giống nhau lên giả tạo.
 SECTION_KEYWORDS = {
-    "skip": ("cam kết", "bảo mật", "kính gửi", "lĩnh vực", "lĩnh vựa", "chủ đầu tư", "tên sáng kiến"),  # "lĩnh vựa": nhãn gõ sai của Mẫu 1
+    "skip": ("cam kết", "bảo mật", "kính gửi", "lĩnh vực", "lĩnh vựa", "chủ đầu tư", "tên sáng kiến",  # "lĩnh vựa": nhãn gõ sai của Mẫu 1
+             "khoa/viện", "địa điểm, thời gian", "danh sách tác giả"),  # hành chính: giống nhau ở mọi bài cùng khoa
     "result": ("hiệu quả", "kết quả", "lợi ích", "khả năng áp dụng", "phạm vi áp dụng"),
     "problem": ("vấn đề", "thực trạng", "hiện trạng", "tình trạng", "sự cần thiết", "lý do", "mục tiêu", "mục đích"),
     "solution": ("giải pháp", "nội dung", "cách thức", "phương pháp", "quy trình", "mô tả"),

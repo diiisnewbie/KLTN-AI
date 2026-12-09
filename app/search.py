@@ -14,7 +14,6 @@ from app.embedding import embed
 from app.text import InnovationIn, content_hash, sections
 
 # Trọng số khi gộp điểm các phần: giải pháp quyết định nhất
-WEIGHTS = {"solution": 0.40, "problem": 0.20, "overview": 0.20, "result": 0.15, "other": 0.05}
 TOP_K = 5
 COPIED_RATIO = 0.30  # ≥ 30% số từ là đoạn chép nguyên văn dài → Trùng cao
 LEVELS = ("NONE", "SAME_TOPIC", "SUSPECTED", "DUPLICATE")
@@ -34,12 +33,14 @@ def _vec(v: list[float]) -> str:
 def cosine(a: list[float], b: list[float]) -> float:
     dot = sum(x * y for x, y in zip(a, b))
     na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(y * y for y in b))
-    return dot / (na * nb) if na and nb else 0.0
+    # giới hạn [0, 1]: S = trung bình có trọng số chỉ nằm trong [0, 1] khi mọi cosine không âm
+    return min(1.0, max(0.0, dot / (na * nb))) if na and nb else 0.0
 
 
 def weighted(section_scores: dict[str, float]) -> float:
-    total = sum(WEIGHTS[s] for s in section_scores)
-    return sum(WEIGHTS[s] * v for s, v in section_scores.items()) / total if total else 0.0
+    w = {s: getattr(settings(), f"w_{s}") for s in section_scores}
+    total = sum(w.values())  # chỉ các phần cả hai bài cùng có; = 0 khi chỉ chung các phần trọng số 0
+    return sum(w[s] * v for s, v in section_scores.items()) / total if total else 0.0
 
 
 def level_of(score: float, copied: float) -> str:

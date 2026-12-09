@@ -31,10 +31,16 @@ class Settings(BaseSettings):
     budget_monthly_usd: float = 2.5
     max_calls_per_minute: int = 120
 
-    # hiệu chỉnh 2026-12-09 trên bộ test docs/test-data/ai-duplicate (14 cặp giả) — chốt lại khi có cặp thật
-    t_same_topic: float = 0.55
-    t_suspected: float = 0.58
-    t_duplicate: float = 0.75
+    # Trọng số 5 phần + ngưỡng: bình phương tối thiểu có ràng buộc (w ≥ 0, Σw = 1) và kiểm chứng chéo trên dữ liệu
+    # tổng hợp từ 14 sáng kiến Khoa CNTT — docs/test-data/ai-weights/KET-QUA.md (2026-12-09). Chạy lại fit.py khi có dữ liệu mới.
+    w_overview: float = 0.17
+    w_problem: float = 0.0
+    w_solution: float = 0.83
+    w_result: float = 0.0
+    w_other: float = 0.0
+    t_same_topic: float = 0.56
+    t_suspected: float = 0.75
+    t_duplicate: float = 0.79
 
 
 @lru_cache

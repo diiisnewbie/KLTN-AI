@@ -139,9 +139,12 @@ def explain_draft(doc: InnovationIn, other_id: str) -> dict | None:
 
 
 def final_level(embed_level: str, llm_level: str | None, copied: float) -> str:
-    """LLM quyết định mức, trừ khi có đoạn chép nguyên văn dài (luôn Trùng cao)."""
+    """LLM quyết định mức, trừ khi có đoạn chép nguyên văn dài (luôn Trùng cao). LLM chỉ là ý kiến tham khảo:
+    cặp Trùng cao theo điểm S không bị hạ xuống Không trùng (mất khỏi kết quả), giữ ít nhất Cùng chủ đề để hội đồng xem."""
     if copied >= search.COPIED_RATIO:
         return "DUPLICATE"
+    if embed_level == "DUPLICATE" and llm_level == "NONE":
+        return "SAME_TOPIC"
     return llm_level or embed_level
 
 
