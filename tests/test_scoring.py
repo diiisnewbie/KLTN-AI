@@ -12,6 +12,12 @@ def test_section_mapping():
     assert section_of("Thực trạng trước khi áp dụng") == "problem"
     assert section_of("Hiệu quả kinh tế - xã hội") == "result"
     assert section_of("Tài liệu đính kèm") == "other"
+    # nhãn Mẫu 2 đều chứa "giải pháp"
+    assert section_of("Tình trạng giải pháp đã biết") == "problem"
+    assert section_of("Mục đích của giải pháp") == "problem"
+    assert section_of("Nội dung giải pháp") == "solution"
+    assert section_of("Hiệu quả, lợi ích thu được hoặc dự kiến có thể thu được do áp dụng giải pháp") == "result"
+    assert section_of("Cam kết không sao chép hoặc vi phạm bản quyền") == "skip"
 
 
 def test_sections_drop_empty_and_group():

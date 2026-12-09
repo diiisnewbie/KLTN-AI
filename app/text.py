@@ -7,11 +7,14 @@ import unicodedata
 
 from pydantic import BaseModel
 
-# Nhãn trường form → phần. Trường không khớp từ khoá nào vào "other".
+# Nhãn trường form → phần, xét theo thứ tự (khớp đầu tiên thắng). Trường không khớp từ khoá nào vào "other".
+# "giải pháp" đứng cuối: nhãn Mẫu 2 đều chứa nó ("Tình trạng giải pháp đã biết", "Hiệu quả … áp dụng giải pháp").
+# "skip": ô giống nhau ở mọi sáng kiến (cam kết, kính gửi…) hoặc trùng tên → bỏ, kẻo đẩy điểm giống nhau lên giả tạo.
 SECTION_KEYWORDS = {
-    "problem": ("vấn đề", "thực trạng", "hiện trạng", "sự cần thiết", "lý do", "mục tiêu"),
-    "solution": ("giải pháp", "nội dung", "cách thức", "phương pháp", "quy trình", "mô tả"),
+    "skip": ("cam kết", "bảo mật", "kính gửi", "lĩnh vực", "chủ đầu tư", "tên sáng kiến"),
     "result": ("hiệu quả", "kết quả", "lợi ích", "khả năng áp dụng", "phạm vi áp dụng"),
+    "problem": ("vấn đề", "thực trạng", "hiện trạng", "tình trạng", "sự cần thiết", "lý do", "mục tiêu", "mục đích"),
+    "solution": ("giải pháp", "nội dung", "cách thức", "phương pháp", "quy trình", "mô tả"),
 }
 SECTIONS = ("overview", "problem", "solution", "result", "other")
 MAX_SECTION_CHARS = 20_000  # ~7–8K token tiếng Việt, dưới giới hạn 8.191 token của model embedding
@@ -52,8 +55,9 @@ def section_of(label: str) -> str:
 def sections(doc: InnovationIn) -> dict[str, str]:
     parts: dict[str, list[str]] = {"overview": [clean(doc.title), clean(doc.basicText)]}
     for f in doc.fields:
-        if clean(f.value):
-            parts.setdefault(section_of(f.label or f.key), []).append(clean(f.value))
+        section = section_of(f.label or f.key)
+        if clean(f.value) and section != "skip":
+            parts.setdefault(section, []).append(clean(f.value))
     out = {}
     for name in SECTIONS:
         text = " ".join(p for p in parts.get(name, []) if p)
