@@ -138,7 +138,10 @@ def pair_scores(a: dict[str, tuple[str, list[float]]], b: dict[str, tuple[str, l
     """Điểm giống từng phần chung và tỉ lệ chép nguyên văn lớn nhất giữa các phần."""
     shared = [s for s in a if s in b]
     scores = {s: round(cosine(a[s][1], b[s][1]), 4) for s in shared}
-    copied = max((overlap.spans(a[s][0], b[s][0])[2] for s in shared if s != "overview"), default=0.0)
+    # tỉ lệ chép tính trên toàn bộ nội dung (trừ tên), không lấy MAX từng phần: một ô trả lời ngắn giống nhau
+    # ("Máy chủ và kết nối mạng của trường") từng làm cả phần giống 100% → Trùng cao giả
+    body = lambda x: " ".join(x[s][0] for s in ("problem", "solution", "result", "other") if s in x)
+    copied = overlap.spans(body(a), body(b))[2]
     return scores, copied
 
 

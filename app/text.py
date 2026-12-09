@@ -11,13 +11,13 @@ from pydantic import BaseModel
 # "giải pháp" đứng cuối: nhãn Mẫu 2 đều chứa nó ("Tình trạng giải pháp đã biết", "Hiệu quả … áp dụng giải pháp").
 # "skip": ô giống nhau ở mọi sáng kiến (cam kết, kính gửi…) hoặc trùng tên → bỏ, kẻo đẩy điểm giống nhau lên giả tạo.
 SECTION_KEYWORDS = {
-    "skip": ("cam kết", "bảo mật", "kính gửi", "lĩnh vực", "chủ đầu tư", "tên sáng kiến"),
+    "skip": ("cam kết", "bảo mật", "kính gửi", "lĩnh vực", "lĩnh vựa", "chủ đầu tư", "tên sáng kiến"),  # "lĩnh vựa": nhãn gõ sai của Mẫu 1
     "result": ("hiệu quả", "kết quả", "lợi ích", "khả năng áp dụng", "phạm vi áp dụng"),
     "problem": ("vấn đề", "thực trạng", "hiện trạng", "tình trạng", "sự cần thiết", "lý do", "mục tiêu", "mục đích"),
     "solution": ("giải pháp", "nội dung", "cách thức", "phương pháp", "quy trình", "mô tả"),
 }
 SECTIONS = ("overview", "problem", "solution", "result", "other")
-MAX_SECTION_CHARS = 20_000  # ~7–8K token tiếng Việt, dưới giới hạn 8.191 token của model embedding
+MAX_SECTION_CHARS = 15_000  # tiếng Việt ~2,4 ký tự/token: 20.000 ký tự đã vượt 8.191 token của model embedding (lỗi 502), 16.000 vẫn chạy
 
 
 class Field(BaseModel):

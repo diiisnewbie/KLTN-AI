@@ -79,3 +79,17 @@ def test_mass_removal_guard():
     assert not mass_removal(15, 100)     # 15% kho
     assert mass_removal(30, 100)         # 30% kho → chặn
     assert mass_removal(11, 11)          # BE trả rỗng → chặn
+
+
+def test_short_identical_answer_is_not_a_copy():
+    """L-01: một ô trả lời ngắn giống nhau không được làm cả cặp thành 'chép nguyên văn'."""
+    same = "Máy chủ và kết nối mạng của trường để triển khai hệ thống"
+    a = {"solution": ("Hệ thống đặt lịch phòng máy theo tiết, cài tác tử giám sát phần cứng trên từng máy, tự tạo phiếu sửa chữa khi phát hiện lỗi và báo cáo hiệu suất sử dụng theo tháng cho khoa.", []),
+         "other": (same, [])}
+    b = {"solution": ("Ứng dụng điểm danh sinh viên bằng nhận dạng khuôn mặt, so khớp đặc trưng với ảnh đăng ký và xác nhận vị trí bằng GPS cùng Wi-Fi của phòng học trong giờ học.", []),
+         "other": (same, [])}
+    copied = search.pair_scores({k: (t, [1.0]) for k, (t, _) in a.items()}, {k: (t, [1.0]) for k, (t, _) in b.items()})[1]
+    assert copied < search.COPIED_RATIO
+    a["solution"] = b["solution"]  # chép nguyên phần giải pháp → vẫn là chép
+    copied = search.pair_scores({k: (t, [1.0]) for k, (t, _) in a.items()}, {k: (t, [1.0]) for k, (t, _) in b.items()})[1]
+    assert copied >= search.COPIED_RATIO
