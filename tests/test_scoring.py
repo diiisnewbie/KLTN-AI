@@ -22,14 +22,16 @@ def test_section_mapping():
     assert section_of("Khoa/Viện") == "skip"
     assert section_of("Địa điểm, thời gian") == "skip"
     assert section_of("Danh sách tác giả") == "skip"
-    assert section_of("Các điều kiện cần thiết để áp dụng sáng kiến") == "other"
+    # điều kiện áp dụng: câu chung, lặp ở Mẫu 1 và 2 → bỏ (người dùng tưởng trùng vì phần này)
+    assert section_of("Các điều kiện cần thiết để áp dụng sáng kiến") == "skip"
 
 
 def test_sections_drop_empty_and_group():
     doc = InnovationIn(id="x", title="Chatbot", status="SUBMITTED", fields=[
         Field(label="Giải pháp", value="Dùng LLM"), Field(label="Nội dung", value="trả lời FAQ"),
-        Field(label="Hiệu quả", value="  ")])
-    assert sections(doc) == {"overview": "Chatbot", "solution": "Dùng LLM trả lời FAQ"}
+        Field(label="Hiệu quả", value="  "), Field(label="Nội dung", value="trả lời FAQ")])
+    # mỗi ô một dòng; ô lặp nguyên văn (cùng câu ở Mẫu 1 và Mẫu 2) chỉ giữ một lần
+    assert sections(doc) == {"overview": "Chatbot", "solution": "Dùng LLM\ntrả lời FAQ"}
 
 
 def test_levels():

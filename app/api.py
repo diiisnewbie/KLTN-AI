@@ -60,6 +60,7 @@ async def compare(a: str, b: str) -> dict:
 class Pair(BaseModel):
     a: str  # sáng kiến đang xem
     b: str  # sáng kiến tương tự
+    author: bool = False  # người xem là tác giả của a: lời giải thích không nói nội dung của b
 
 
 def _explain(pair: Pair) -> dict:
@@ -69,7 +70,7 @@ def _explain(pair: Pair) -> dict:
         raise KeyError
     scores, copied = search.pair_scores(docs[pair.a], docs[pair.b])
     score = round(search.weighted(scores), 4)
-    j = judge.explain(pair.a, pair.b, score)
+    j = judge.explain(pair.a, pair.b, score, pair.author)
     return {**j, "score": score, "sections": scores, "copiedRatio": round(copied, 4),
             "level": judge.final_level(search.level_of(score, copied), j["level"], copied)}
 
