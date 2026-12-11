@@ -63,16 +63,42 @@ class Pair(BaseModel):
     author: bool = False  # người xem là tác giả của a: lời giải thích không nói nội dung của b
 
 
-def _explain(pair: Pair) -> dict:
+def _pair_scores(a: str, b: str) -> tuple[dict[str, float], float, float] | None:
     with search.engine.connect() as conn:
-        docs = search._chunks(conn, [pair.a, pair.b])
-    if pair.a not in docs or pair.b not in docs:
-        raise KeyError
-    scores, copied = search.pair_scores(docs[pair.a], docs[pair.b])
-    score = round(search.weighted(scores), 4)
-    j = judge.explain(pair.a, pair.b, score, pair.author)
+        docs = search._chunks(conn, [a, b])
+    if a not in docs or b not in docs:
+        return None
+    scores, copied = search.pair_scores(docs[a], docs[b])
+    return scores, round(search.weighted(scores), 4), copied
+
+
+def _with_scores(j: dict, scores: dict[str, float], score: float, copied: float) -> dict:
     return {**j, "score": score, "sections": scores, "copiedRatio": round(copied, 4),
             "level": judge.final_level(search.level_of(score, copied), j["level"], copied)}
+
+
+def _explain(pair: Pair) -> dict:
+    s = _pair_scores(pair.a, pair.b)
+    if s is None:
+        raise KeyError
+    scores, score, copied = s
+    return _with_scores(judge.explain(pair.a, pair.b, score, pair.author), scores, score, copied)
+
+
+def _cached_explain(a: str, b: str, author: bool = False) -> dict | None:
+    """Lời giải thích đã lưu cho đúng nội dung hiện tại của cả hai bài; không gọi LLM."""
+    hit = judge.cached(a, b, author)  # cùng khoá cache với /pairs/explain (chiều a/b, author, prompt, model)
+    if hit is None:
+        return None
+    s = _pair_scores(a, b)
+    return None if s is None else _with_scores(hit, *s)
+
+
+@router.get("/pairs/explanation")
+async def cached_explanation(a: str, b: str, author: bool = False) -> dict:
+    """Chỉ đọc cache: miễn phí, không gọi LLM. {cached: false} khi chưa có hoặc một trong hai bài đã đổi."""
+    hit = await run_in_threadpool(_cached_explain, a, b, author)
+    return {"cached": False} if hit is None else {"cached": True, **hit}
 
 
 @router.post("/pairs/explain")
