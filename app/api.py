@@ -74,6 +74,8 @@ def _pair_scores(a: str, b: str) -> tuple[dict[str, float], float, float] | None
 
 def _with_scores(j: dict, scores: dict[str, float], score: float, copied: float) -> dict:
     return {**j, "score": score, "sections": scores, "copiedRatio": round(copied, 4),
+            # bản lưu cũ (trước bộ lọc ở judge.explain) còn phần một bên không có, vd "other"
+            "overlappingSections": [s for s in j["overlappingSections"] if s in scores],
             "level": judge.final_level(search.level_of(score, copied), j["level"], copied)}
 
 
