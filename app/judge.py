@@ -107,6 +107,8 @@ def _ask(a: dict[str, str], b: dict[str, str], instructions: str = INSTRUCTIONS)
     j: Judgement | None = resp.output_parsed
     if j is None:
         raise RuntimeError("LLM không trả kết quả hợp lệ")
+    # LLM đôi khi kể cả phần mà một bên không có (vd "other" đã bỏ): chỉ giữ phần cả hai bài cùng có
+    j.overlapping_sections = [s for s in j.overlapping_sections if a.get(s) and b.get(s)]
     return j
 
 
