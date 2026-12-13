@@ -68,6 +68,12 @@ def sections(doc: InnovationIn) -> dict[str, str]:
     return out
 
 
+def body(secs: dict[str, str]) -> str:
+    """Nội dung để embed: mọi phần trừ tổng quan (tên, mô tả ngắn dễ giống nhau giữa các bài cùng chủ đề).
+    Bài chỉ có tổng quan thì dùng tổng quan."""
+    return "\n".join(secs[s] for s in SECTIONS[1:] if s in secs)[:MAX_SECTION_CHARS] or secs.get("overview", "")
+
+
 def content_hash(title: str, secs: dict[str, str]) -> str:
     raw = json.dumps({"title": clean(title), "sections": secs}, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode()).hexdigest()

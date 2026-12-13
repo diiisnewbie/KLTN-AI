@@ -21,26 +21,10 @@ class Settings(BaseSettings):
     embed_model: str = "text-embedding-3-large"
     embed_dim: int = 1024
     embed_price_per_m: float = 0.13  # USD / 1 triệu token đầu vào
-    llm_enabled: bool = True
-    llm_model: str = "gpt-5.4-mini"
-    llm_price_in_per_m: float = 0.75  # USD / 1 triệu token vào
-    llm_price_out_per_m: float = 4.50  # USD / 1 triệu token ra (gồm token suy luận)
-    llm_max_output_tokens: int = 800
 
     budget_daily_usd: float = 0.25
     budget_monthly_usd: float = 2.5
     max_calls_per_minute: int = 120
-
-    # Trọng số 5 phần + ngưỡng: bình phương tối thiểu có ràng buộc (w ≥ 0, Σw = 1) và kiểm chứng chéo trên dữ liệu
-    # tổng hợp từ 14 sáng kiến Khoa CNTT — docs/test-data/ai-weights/KET-QUA.md (2026-12-09). Chạy lại fit.py khi có dữ liệu mới.
-    w_overview: float = 0.17
-    w_problem: float = 0.0
-    w_solution: float = 0.83
-    w_result: float = 0.0
-    w_other: float = 0.0
-    t_same_topic: float = 0.56
-    t_suspected: float = 0.75
-    t_duplicate: float = 0.79
 
 
 @lru_cache

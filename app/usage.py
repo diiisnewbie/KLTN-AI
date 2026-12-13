@@ -66,7 +66,7 @@ def record(kind: str, input_tokens: int, output_tokens: int, cost_usd: float) ->
 
 
 def month_cost() -> dict:
-    """Chi phí tháng này theo loại (embed / llm) và trần ngày / tháng."""
+    """Chi phí tháng này theo loại (embed) và trần ngày / tháng."""
     with engine.connect() as conn:
         rows = conn.execute(text("""
             select kind, sum(calls), sum(cost_usd) from ai.usage_daily

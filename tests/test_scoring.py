@@ -4,7 +4,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://u:p@localhost/x")
 os.environ.setdefault("INTERNAL_KEY", "k" * 32)
 
 from app import overlap, search  # noqa: E402
-from app.text import Field, InnovationIn, section_of, sections  # noqa: E402
+from app.text import Field, InnovationIn, body, section_of, sections  # noqa: E402
 
 
 def test_section_mapping():
@@ -34,25 +34,6 @@ def test_sections_drop_empty_and_group():
     assert sections(doc) == {"overview": "Chatbot", "solution": "Dùng LLM\ntrả lời FAQ"}
 
 
-def test_levels():
-    assert search.level_of(0.90, 0) == "DUPLICATE"
-    assert search.level_of(0.77, 0) == "SUSPECTED"
-    assert search.level_of(0.60, 0) == "SAME_TOPIC"
-    assert search.level_of(0.40, 0) == "NONE"
-    assert search.level_of(0.40, 0.5) == "DUPLICATE"  # chép nguyên văn dài
-
-
-def test_weighted_renormalizes_over_shared_sections():
-    assert search.weighted({"solution": 0.9}) == 0.9
-    assert abs(search.weighted({"overview": 0.6, "solution": 0.8}) - (0.17 * 0.6 + 0.83 * 0.8)) < 1e-9
-    assert search.weighted({"solution": 1.0, "problem": 0.4}) == 1.0  # vấn đề có trọng số 0
-    assert search.weighted({"problem": 0.9, "result": 0.9}) == 0.0  # chỉ chung các phần trọng số 0
-
-
-def test_rrf_prefers_docs_in_both_rankings():
-    assert search.rrf(["a", "b"], ["b", "c"])[0] == "b"
-
-
 def test_overlap_finds_long_copied_run():
     a = "hệ thống chatbot trả lời tự động các câu hỏi tuyển sinh của thí sinh mỗi năm"
     b = "chúng tôi xây dựng hệ thống chatbot trả lời tự động các câu hỏi tuyển sinh của thí sinh"
@@ -62,26 +43,11 @@ def test_overlap_finds_long_copied_run():
     assert overlap.spans("một hai ba", "bốn năm sáu")[2] == 0
 
 
-def test_final_level_llm_decides_except_long_copy():
-    from app import judge
-    assert judge.final_level("DUPLICATE", "SAME_TOPIC", 0.0) == "SAME_TOPIC"
-    assert judge.final_level("SUSPECTED", None, 0.0) == "SUSPECTED"
-    assert judge.final_level("SUSPECTED", "NONE", 0.5) == "DUPLICATE"
-    assert judge.final_level("DUPLICATE", "NONE", 0.0) == "SAME_TOPIC"  # không để cặp S cao biến mất
-    assert judge.final_level("SUSPECTED", "NONE", 0.0) == "NONE"
-
-
 def test_changed_ratio_small_edit_vs_rewrite():
     old = "xây dựng chatbot trả lời câu hỏi tuyển sinh từ kho câu hỏi thường gặp của khoa"
     assert search.changed_ratio(old, old) == 0
     assert search.changed_ratio(old, old + " hằng năm") <= search.MAX_SMALL_CHANGE
     assert search.changed_ratio(old, "số hoá quy trình mượn trả thiết bị phòng thí nghiệm bằng mã QR") > search.MAX_SMALL_CHANGE
-
-
-def test_groups_join_chained_pairs():
-    from app.scans import groups_of
-    pairs = [{"a": "A", "b": "B"}, {"a": "B", "b": "C"}, {"a": "D", "b": "E"}]
-    assert groups_of(pairs) == [["A", "B", "C"], ["D", "E"]]
 
 
 def test_mass_removal_guard():
@@ -92,31 +58,16 @@ def test_mass_removal_guard():
     assert mass_removal(11, 11)          # BE trả rỗng → chặn
 
 
-def test_short_identical_answer_is_not_a_copy():
-    """L-01: một ô trả lời ngắn giống nhau không được làm cả cặp thành 'chép nguyên văn'."""
-    same = "Máy chủ và kết nối mạng của trường để triển khai hệ thống"
-    a = {"solution": ("Hệ thống đặt lịch phòng máy theo tiết, cài tác tử giám sát phần cứng trên từng máy, tự tạo phiếu sửa chữa khi phát hiện lỗi và báo cáo hiệu suất sử dụng theo tháng cho khoa.", []),
-         "other": (same, [])}
-    b = {"solution": ("Ứng dụng điểm danh sinh viên bằng nhận dạng khuôn mặt, so khớp đặc trưng với ảnh đăng ký và xác nhận vị trí bằng GPS cùng Wi-Fi của phòng học trong giờ học.", []),
-         "other": (same, [])}
-    copied = search.pair_scores({k: (t, [1.0]) for k, (t, _) in a.items()}, {k: (t, [1.0]) for k, (t, _) in b.items()})[1]
-    assert copied < search.COPIED_RATIO
-    a["solution"] = b["solution"]  # chép nguyên phần giải pháp → vẫn là chép
-    copied = search.pair_scores({k: (t, [1.0]) for k, (t, _) in a.items()}, {k: (t, [1.0]) for k, (t, _) in b.items()})[1]
-    assert copied >= search.COPIED_RATIO
-
-
 def test_diff_marks_copied_run_per_section():
     run = "hệ thống điểm danh bằng mã QR quét trên điện thoại của sinh viên trong lớp học"
     out = {d["section"]: d for d in search.diff({"solution": "Chúng tôi xây dựng " + run, "problem": "khác hẳn"},
-                                                {"solution": run + " mỗi buổi."}, {"solution": 0.9})}
+                                                {"solution": run + " mỗi buổi."})}
     sol = out["solution"]
-    assert sol["similarity"] == 0.9 and sol["a"]["spans"] and sol["b"]["spans"]
+    assert sol["a"]["spans"] and sol["b"]["spans"]
     assert sol["a"]["text"][slice(*sol["a"]["spans"][0])].startswith("hệ thống")
     assert out["problem"]["b"]["text"] == "" and out["problem"]["a"]["spans"] == []
 
 
-def test_cosine_clipped_to_unit_interval():
-    assert search.cosine([1, 0], [-1, 0]) == 0.0
-    assert search.cosine([1, 0], [1, 0]) == 1.0
-    assert search.cosine([0, 0], [1, 0]) == 0.0
+def test_body_skips_overview_unless_alone():
+    assert body({"overview": "Chatbot tuyển sinh", "problem": "Hỏi lặp lại", "solution": "Dùng LLM"}) == "Hỏi lặp lại\nDùng LLM"
+    assert body({"overview": "Chatbot tuyển sinh"}) == "Chatbot tuyển sinh"

@@ -1,9 +1,9 @@
 # KLTN-AI — kiểm tra trùng sáng kiến
 
-Service FastAPI cho hệ thống quản lý sáng kiến (BE: KLTN-BE). Tìm sáng kiến tương tự bằng embedding + full-text,
-LLM chỉ giải thích các cặp trùng cao. Kết quả chỉ mang tính tham khảo.
+Service FastAPI cho hệ thống quản lý sáng kiến (BE: KLTN-BE). Tìm 3 sáng kiến giống nhất (1 vector embedding
+toàn bài, cosine). AI không kết luận trùng — người duyệt mở [So sánh] và tự đánh giá.
 
-Plan chi tiết: `docs/PLAN-AI-KIEM-TRA-TRUNG-SANG-KIEN.md` trong thư mục dự án KLTN.
+Plan: `docs/PLAN-AI-KIEM-TRA-TRUNG-DON-GIAN.md` trong thư mục dự án KLTN.
 
 ## Chạy local
 
@@ -43,17 +43,17 @@ AI chạy cạnh BE trên cùng server Dokploy, **chỉ trong mạng nội bộ*
    | `BE_BASE_URL` | `http://<App Name của BE>:8080` (gọi nội bộ, không qua domain) |
    | `BE_INTERNAL_KEY` | khoá AI → BE (= `AI_INBOUND_KEY` ở BE), **khác** `INTERNAL_KEY` |
    | `DOCS_ENABLED` | `false` |
-   | `LLM_MODEL`, `BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`, … | tuỳ chọn, mặc định xem `.env.example` |
+   | `BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`, … | tuỳ chọn, mặc định xem `.env.example` |
 
 4. Health check: `GET /health` cổng 8000. Lúc khởi động container tự chạy `alembic upgrade head` (schema `ai`).
 5. Ở **BE** thêm: `AI_ENABLED=true`, `AI_BASE_URL=http://<App Name của AI>:8000`, `AI_INTERNAL_KEY`, `AI_INBOUND_KEY` rồi redeploy BE.
-6. Kiểm tra: trang **Rà soát trùng (AI)** của FE → **[Đồng bộ kho đối chiếu]** → hiện "Đồng bộ lần cuối … N sáng kiến".
+6. Kiểm tra: trang **Đồng bộ AI** của FE → **[Đồng bộ kho đối chiếu]** → hiện "Đồng bộ lần cuối … N sáng kiến".
 
 Tắt AI: `AI_ENABLED=false` ở BE (giao diện AI tự ẩn, nghiệp vụ sáng kiến chạy bình thường).
 
 ## Chặn spam token
 
-- Không gọi lại khi nội dung không đổi (`content_hash`) và cache lời chấm theo cặp (`ai.pair_judgements`).
+- Không gọi lại khi nội dung không đổi (`content_hash`).
 - Trần ngân sách ngày/tháng (`BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`) tính từ `ai.usage_daily`; vượt trần → không gọi OpenAI.
 - Cầu dao `MAX_CALLS_PER_MINUTE`.
 - Trên OpenAI: dùng key của một Project riêng và đặt budget limit cho project đó.

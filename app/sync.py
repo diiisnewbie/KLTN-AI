@@ -65,7 +65,6 @@ def pull(force: bool = False) -> dict:
                 stats["removalBlocked"] = len(gone)
                 gone = []
             for doc_id in gone:
-                conn.execute(text("delete from ai.pair_judgements where doc_a = :id or doc_b = :id"), {"id": doc_id})
                 conn.execute(text("delete from ai.documents where id = :id"), {"id": doc_id})
         stats["removed"] = len(gone)
     return stats
