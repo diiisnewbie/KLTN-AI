@@ -12,6 +12,7 @@ from app import search
 from app.config import settings
 from app.db import engine
 from app.text import InnovationIn
+from app.usage import month_cost
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -101,3 +102,9 @@ def run(force: bool = False) -> dict:
 @router.get("/sync/status")
 def status() -> dict:
     return state
+
+
+@router.get("/usage")
+def usage() -> dict:
+    """Chi phí OpenAI tháng này (giờ Việt Nam) so với trần."""
+    return month_cost()
