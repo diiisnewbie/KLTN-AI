@@ -28,14 +28,20 @@ MASS_REMOVAL_MIN = 10
 
 
 def mass_removal(gone: int, total: int) -> bool:
-    """Xoá dọn bình thường (hết hạn giữ 30 ngày) chỉ là phần nhỏ của kho; xoá nhiều bất thường thường do BE trả danh sách sai."""
+    """gone: số bài định xoá ngoài phần dọn theo đợt (đợt đã công bố); xoá nhiều bất thường thường do BE trả danh sách sai."""
     return gone > MASS_REMOVAL_MIN and gone > MASS_REMOVAL_RATIO * total
+
+
+def unexpected_removals(rows, seen: set[str], ended: set[str]) -> list[str]:
+    """Bài BE không còn trả về, trừ bài chưa công nhận của đợt đã công bố (rời kho theo quy tắc)."""
+    return [r.id for r in rows if r.id not in seen and (r.recognized or r.round_id not in ended)]
 
 
 def pull(force: bool = False) -> dict:
     s = settings()
     stats = {"indexed": 0, "failed": 0, "removed": 0, "removalBlocked": 0}
     seen: set[str] = set()
+    ended: set[str] = set()  # đợt đã công bố: bài chưa công nhận của đợt rời kho, không tính vào chốt xoá hàng loạt
     complete = True
     with httpx2.Client(base_url=s.be_base_url, headers={"X-Internal-Key": s.be_internal_key}, timeout=60) as be:
         page = 0
@@ -43,6 +49,7 @@ def pull(force: bool = False) -> dict:
             r = be.get("/internal/ai/innovations", params={"page": page, "size": PAGE_SIZE})
             r.raise_for_status()
             body = r.json()
+            ended.update(body.get("endedRounds") or [])
             for item in body["items"]:
                 seen.add(item["id"])
                 try:
@@ -59,11 +66,12 @@ def pull(force: bool = False) -> dict:
                 break
     if complete:  # chỉ gỡ khi đã kéo đủ, tránh xoá nhầm khi lượt bị gián đoạn
         with engine.begin() as conn:
-            ids = [r[0] for r in conn.execute(text("select id from ai.documents"))]
-            gone = [i for i in ids if i not in seen]
-            if not force and mass_removal(len(gone), len(ids)):
-                log.warning("sync: định xoá %d/%d sáng kiến — chặn, cần xác nhận", len(gone), len(ids))
-                stats["removalBlocked"] = len(gone)
+            rows = conn.execute(text("select id, round_id, recognized from ai.documents")).all()
+            gone = [r.id for r in rows if r.id not in seen]
+            unexpected = unexpected_removals(rows, seen, ended)
+            if not force and mass_removal(len(unexpected), len(rows)):
+                log.warning("sync: định xoá %d/%d sáng kiến — chặn, cần xác nhận", len(unexpected), len(rows))
+                stats["removalBlocked"] = len(unexpected)
                 gone = []
             for doc_id in gone:
                 conn.execute(text("delete from ai.documents where id = :id"), {"id": doc_id})

@@ -71,3 +71,17 @@ def test_diff_marks_copied_run_per_section():
 def test_body_skips_overview_unless_alone():
     assert body({"overview": "Chatbot tuyển sinh", "problem": "Hỏi lặp lại", "solution": "Dùng LLM"}) == "Hỏi lặp lại\nDùng LLM"
     assert body({"overview": "Chatbot tuyển sinh"}) == "Chatbot tuyển sinh"
+
+
+def test_round_end_removals_not_counted_as_mass_removal():
+    from types import SimpleNamespace as R
+    from app.sync import unexpected_removals
+    rows = [R(id="kept", round_id="r1", recognized=False),
+            R(id="ended", round_id="r1", recognized=False),     # đợt r1 đã công bố, chưa công nhận → rời kho theo quy tắc
+            R(id="lost-rec", round_id="r1", recognized=True),   # đã công nhận mà BE không trả → bất thường
+            R(id="lost", round_id="r2", recognized=False)]      # đợt chưa công bố mà BE không trả → bất thường
+    assert unexpected_removals(rows, {"kept"}, {"r1"}) == ["lost-rec", "lost"]
+
+
+def test_corpus_excludes_rejected():
+    assert "KHOA_REJECTED" in search.CORPUS and "TRUONG_REJECTED" in search.CORPUS

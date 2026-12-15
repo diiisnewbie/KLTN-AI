@@ -9,11 +9,13 @@ from app.db import engine
 from app.embedding import embed
 from app.text import SECTIONS, InnovationIn, body, content_hash, sections
 
-TOP_K = 3  # số sáng kiến tương tự hiển thị (lựa chọn giao diện, không phải tham số mô hình)
+# BE hiện 3 bài; lấy dư để BE còn đủ 3 sau khi lọc theo trạng thái hiện tại (kết quả lưu có thể cũ: bài kia bị từ chối sau đó)
+TOP_K = 6
+REJECTED = "('KHOA_REJECTED', 'TRUONG_REJECTED')"
 
-# Kho đối chiếu: đã công nhận + đã nộp cùng đợt và vào kho TRƯỚC sáng kiến này (nộp sau so với nộp trước, không ngược lại).
+# Kho đối chiếu: đã công nhận + đã nộp cùng đợt, chưa bị từ chối, vào kho TRƯỚC sáng kiến này (nộp sau so với nộp trước).
 # :later = true khi sáng kiến vừa sửa nhiều (> MAX_SMALL_CHANGE) — coi như nộp mới, so cả với sáng kiến nộp sau.
-CORPUS = """d.id <> :id and (d.recognized or (d.round_id = :round and d.status <> 'DRAFT'
+CORPUS = f"""d.id <> :id and d.status not in {REJECTED} and (d.recognized or (d.round_id = :round and d.status <> 'DRAFT'
     and (:later or d.first_seen_at < (select first_seen_at from ai.documents where id = :id))))"""
 MAX_SMALL_CHANGE = 0.20  # tỉ lệ nội dung thay đổi so với lần trước; ≤ mức này là sửa nhỏ
 
@@ -118,8 +120,8 @@ def draft_other(doc: InnovationIn, other_id: str) -> tuple[bool, dict[str, str]]
     """Sáng kiến mà bản nháp được so: đã công nhận, hoặc đã nộp cùng đợt (đúng kho của check_draft).
     Trả (đã công nhận?, nội dung từng phần); None nếu không thuộc kho đó."""
     with engine.connect() as conn:
-        row = conn.execute(text("""
-            select recognized from ai.documents where id = :other and id <> :id
+        row = conn.execute(text(f"""
+            select recognized from ai.documents where id = :other and id <> :id and status not in {REJECTED}
               and (recognized or (round_id = :round and status <> 'DRAFT'))"""),
             {"other": other_id, "id": doc.id, "round": doc.roundId}).first()
         if row is None:
