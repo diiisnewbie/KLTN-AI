@@ -1,5 +1,6 @@
 """Đồng bộ kho đối chiếu: kéo toàn bộ sáng kiến (trừ nháp) từ BE, cập nhật kho, gỡ sáng kiến không còn ở BE.
-BE gọi POST /sync/run (lịch đêm, nút QLKH). Chạy nền, mỗi lúc một lượt; nội dung không đổi → không gọi embedding."""
+BE gọi POST /sync/run (lịch đêm, nút QLKH). Chạy nền, mỗi lúc một lượt; nội dung không đổi → không gọi embedding.
+OpenAI lỗi → vẫn lưu nội dung, vector tạo ở lượt sau."""
 import logging
 import threading
 from datetime import datetime, timezone
@@ -12,7 +13,8 @@ from app import search
 from app.config import settings
 from app.db import engine
 from app.text import InnovationIn
-from app.usage import month_cost
+from app.embedding import breaker
+from app.usage import month_cost, wait_for_slot
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -52,15 +54,14 @@ def pull(force: bool = False) -> dict:
             ended.update(body.get("endedRounds") or [])
             for item in body["items"]:
                 seen.add(item["id"])
+                wait_for_slot()
                 try:
                     search.index(InnovationIn(**item))
                     stats["indexed"] += 1
-                except Exception as e:  # một sáng kiến lỗi không dừng cả lượt (hết ngân sách thì dừng hẳn)
+                except Exception as e:  # một sáng kiến lỗi không dừng cả lượt
                     complete = False
                     stats["failed"] += 1
                     log.warning("sync: %s lỗi: %s", item.get("id"), e)
-                    if type(e).__name__ == "BudgetExceeded":
-                        raise
             page += 1
             if page * PAGE_SIZE >= body["total"] or not body["items"]:
                 break
@@ -114,5 +115,7 @@ def status() -> dict:
 
 @router.get("/usage")
 def usage() -> dict:
-    """Chi phí OpenAI tháng này (giờ Việt Nam) so với trần."""
-    return month_cost()
+    """Chi phí OpenAI tháng này (giờ Việt Nam) so với trần, trạng thái circuit breaker, số bài đang thiếu vector."""
+    with engine.connect() as conn:
+        missing = conn.execute(text("select count(*) from ai.documents where embedding is null")).scalar()
+    return {**month_cost(), "ai": breaker.status(), "missingVectors": missing}

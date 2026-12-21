@@ -1,4 +1,5 @@
-"""Chặn spam token: trần ngân sách ngày/tháng (ai.usage_daily) và cầu dao số lần gọi/phút."""
+"""Chặn spam token: trần ngân sách ngày/tháng (ai.usage_daily) và giới hạn số lần gọi/phút.
+OpenAI lỗi thì do circuit breaker lo (breaker.py)."""
 import threading
 import time
 from collections import deque
@@ -10,14 +11,14 @@ from app.config import settings
 from app.db import engine
 
 VN = timezone(timedelta(hours=7))  # Việt Nam không có giờ mùa hè
-BREAKER_PAUSE_S = 120
+RATE_PAUSE_S = 120
 
 
 class BudgetExceeded(Exception):
     pass
 
 
-# shortcut: cầu dao giữ trong bộ nhớ của 1 tiến trình; chạy nhiều worker thì mỗi worker đếm riêng → chuyển sang DB/Redis khi scale.
+# shortcut: bộ đếm giữ trong bộ nhớ của 1 tiến trình; chạy nhiều worker thì mỗi worker đếm riêng → chuyển sang DB/Redis khi scale.
 _calls: deque[float] = deque()
 _lock = threading.Lock()
 _paused_until = 0.0
@@ -28,7 +29,7 @@ def _today():
 
 
 def ensure_budget(estimated_usd: float) -> None:
-    """Gọi TRƯỚC mỗi lần gọi OpenAI. Vượt trần hoặc cầu dao đang ngắt → BudgetExceeded."""
+    """Gọi TRƯỚC mỗi lần gọi OpenAI. Vượt trần hoặc gọi quá dày → BudgetExceeded."""
     global _paused_until
     with _lock:  # nhiều luồng cùng gọi: đếm và giữ chỗ trong một bước
         now = time.monotonic()
@@ -37,7 +38,7 @@ def ensure_budget(estimated_usd: float) -> None:
         while _calls and now - _calls[0] > 60:
             _calls.popleft()
         if len(_calls) >= settings().max_calls_per_minute:
-            _paused_until = now + BREAKER_PAUSE_S
+            _paused_until = now + RATE_PAUSE_S
             raise BudgetExceeded("Tạm ngắt do gọi AI quá dày")
         _calls.append(now)
 
@@ -50,6 +51,17 @@ def ensure_budget(estimated_usd: float) -> None:
     s = settings()
     if float(day) + estimated_usd > s.budget_daily_usd or float(month) + estimated_usd > s.budget_monthly_usd:
         raise BudgetExceeded("Hết hạn mức AI")
+
+
+def wait_for_slot() -> None:
+    """Việc chạy nền (đồng bộ) gọi trước mỗi bài: chỉ dùng nửa hạn mức/phút, phần còn lại cho người dùng."""
+    while True:
+        with _lock:
+            now = time.monotonic()
+            busy = now < _paused_until or sum(now - t <= 60 for t in _calls) >= settings().max_calls_per_minute / 2
+        if not busy:
+            return
+        time.sleep(1)
 
 
 def record(kind: str, input_tokens: int, output_tokens: int, cost_usd: float) -> None:

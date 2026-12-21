@@ -1,4 +1,5 @@
 """Đoạn trùng nguyên văn giữa hai văn bản (so khớp theo từ, không gọi API)."""
+import hashlib
 import re
 from difflib import SequenceMatcher
 
@@ -7,6 +8,17 @@ MIN_RUN = 8  # ít nhất 8 từ liên tiếp mới tính là chép nguyên văn
 
 def _words(text: str) -> list[re.Match]:
     return list(re.finditer(r"\w+", text.lower()))
+
+
+def shingles(texts: list[str]) -> list[int]:
+    """Mã 64 bit của mọi cụm MIN_RUN từ liên tiếp (tách từ như spans): hai bài có mã chung ⇔ có đoạn trùng nguyên văn."""
+    out = set()
+    for t in texts:
+        words = [m.group() for m in _words(t)]
+        for i in range(len(words) - MIN_RUN + 1):
+            digest = hashlib.blake2b(" ".join(words[i:i + MIN_RUN]).encode(), digest_size=8).digest()
+            out.add(int.from_bytes(digest, "big", signed=True))
+    return sorted(out)
 
 
 def spans(a: str, b: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]], float]:

@@ -68,10 +68,15 @@ def sections(doc: InnovationIn) -> dict[str, str]:
     return out
 
 
-def body(secs: dict[str, str]) -> str:
-    """Nội dung để embed: mọi phần trừ tổng quan (tên, mô tả ngắn dễ giống nhau giữa các bài cùng chủ đề).
+def compared(secs: dict[str, str]) -> list[str]:
+    """Các phần đem đi tìm bài giống: mọi phần trừ tổng quan (tên, mô tả ngắn dễ giống nhau giữa các bài cùng chủ đề).
     Bài chỉ có tổng quan thì dùng tổng quan."""
-    return "\n".join(secs[s] for s in SECTIONS[1:] if s in secs)[:MAX_SECTION_CHARS] or secs.get("overview", "")
+    return [secs[s] for s in SECTIONS[1:] if s in secs] or [secs.get("overview", "")]
+
+
+def body(secs: dict[str, str]) -> str:
+    """Nội dung để embed."""
+    return "\n".join(compared(secs))[:MAX_SECTION_CHARS]
 
 
 def content_hash(title: str, secs: dict[str, str]) -> str:
