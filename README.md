@@ -55,8 +55,15 @@ Tắt AI: `AI_ENABLED=false` ở BE (giao diện AI tự ẩn, nghiệp vụ sá
 
 - Không gọi lại khi nội dung không đổi (`content_hash`).
 - Trần ngân sách ngày/tháng (`BUDGET_DAILY_USD`, `BUDGET_MONTHLY_USD`) tính từ `ai.usage_daily`; vượt trần → không gọi OpenAI.
-- Cầu dao `MAX_CALLS_PER_MINUTE`.
+- Giới hạn `MAX_CALLS_PER_MINUTE`; đồng bộ chỉ dùng nửa hạn mức này.
 - Trên OpenAI: dùng key của một Project riêng và đặt budget limit cho project đó.
+
+## Khi OpenAI lỗi
+
+- Circuit breaker (`app/breaker.py`): 3 lỗi mạng / máy chủ liên tiếp → ngừng gọi 2 phút; hết tiền / sai khoá → ngừng ngay 10 phút.
+  Hết giờ thì gọi thử một lần: được → mở lại, lỗi → ngừng tiếp.
+- Trong lúc đó tìm theo đoạn chữ trùng (cụm 8 từ, `ai.documents.shingles`, chỉ mục GIN); kết quả có `method: "TEXT"`.
+- Bài lưu lúc lỗi không có vector; lần đồng bộ / kiểm tra sau tự tạo lại.
 
 ## Dữ liệu
 
